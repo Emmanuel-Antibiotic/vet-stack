@@ -1,0 +1,65 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net: Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Primitives & Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // 3. Entity Validation Helpers
+    function isValidAnimal(data) {
+      return data.id is string && data.id.size() <= 100
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && data.type is string && data.type.size() > 0 && data.type.size() <= 100
+        && data.breed is string && data.breed.size() <= 100
+        && data.status is string && (data.status == 'Active' || data.status == 'Inactive');
+    }
+
+    function isValidBiomedRecord(data) {
+      return data.id is string && data.id.size() <= 100
+        && data.dateTime is string && data.dateTime.size() <= 100
+        && data.procedure is string && data.procedure.size() > 0 && data.procedure.size() <= 2000;
+    }
+
+    // 4. Collection Matches
+    match /animals/{animalId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isEmailVerified() && isValidId(animalId) && isValidAnimal(incoming());
+      allow update: if isEmailVerified() && isValidId(animalId) && isValidAnimal(incoming())
+        && incoming().id == existing().id;
+      allow delete: if isEmailVerified() && isValidId(animalId);
+
+      // Subcollection: history records
+      match /history/{recordId} {
+        allow get: if isSignedIn();
+        allow list: if isSignedIn();
+        allow create: if isEmailVerified() && isValidId(recordId) && isValidBiomedRecord(incoming());
+        allow update: if isEmailVerified() && isValidId(recordId) && isValidBiomedRecord(incoming())
+          && incoming().id == existing().id;
+        allow delete: if isEmailVerified() && isValidId(recordId);
+      }
+    }
+  }
+}

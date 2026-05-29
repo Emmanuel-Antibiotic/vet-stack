@@ -1,0 +1,107 @@
+{
+  "entities": {
+    "animal": {
+      "title": "Animal Patient",
+      "description": "An animal patient profile under clinical supervision",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "type": { "type": "string" },
+        "breed": { "type": "string" },
+        "age": { "type": "string" },
+        "address": { "type": "string" },
+        "owner": { "type": "string" },
+        "ownerAccess": { "type": "string" },
+        "image": { "type": "string" },
+        "location": { "type": "string" },
+        "lastVisit": { "type": "string" },
+        "status": { "type": "string", "enum": ["Active", "Inactive"] },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "name", "type", "breed", "status"]
+    },
+    "biomedRecord": {
+      "title": "Clinical Record Protocol",
+      "description": "A medical protocol, procedure, or diagnostic check indexed for an animal",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "dateTime": { "type": "string" },
+        "procedure": { "type": "string" },
+        "followUpDate": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "dateTime", "procedure"]
+    },
+    "userProfile": {
+      "title": "User Profile",
+      "description": "A registered user with approval status for accessing clinical data",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "approved": { "type": "boolean" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["uid", "email", "approved"]
+    },
+    "notification": {
+      "title": "Admin Notification",
+      "description": "System alerts or announcements created by the administrator",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string", "enum": ["info", "warning", "success", "alert"] },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "title", "message", "type", "createdAt"]
+    },
+    "fieldSuggestion": {
+      "title": "Field Suggestion",
+      "description": "Clinical field or medical note layout improvements suggested by practitioners",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "fieldName": { "type": "string" },
+        "category": { "type": "string" },
+        "description": { "type": "string" },
+        "suggestedBy": { "type": "string" },
+        "suggestedByEmail": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "fieldName", "category", "description", "suggestedBy", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "userProfile",
+      "description": "Registration and institutional approval registry of platform users"
+    },
+    "/animals/{animalId}": {
+      "schema": "animal",
+      "description": "Master registry of institutional patients"
+    },
+    "/animals/{animalId}/history/{recordId}": {
+      "schema": "biomedRecord",
+      "description": "Chronological clinical protocols associated with a patient"
+    },
+    "/notifications/{notificationId}": {
+      "schema": "notification",
+      "description": "Announcements and security bulletins broadcasted by the super administrator"
+    },
+    "/fieldSuggestions/{suggestionId}": {
+      "schema": "fieldSuggestion",
+      "description": "Custom clinical telemetry and custom diagnostic key suggestions registered by field clinicians"
+    }
+  }
+}

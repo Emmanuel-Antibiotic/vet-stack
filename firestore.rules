@@ -1,0 +1,107 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net: Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Primitives & Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isApproved() {
+      return isEmailVerified() && (
+        request.auth.token.email == 'doctorhulklimited@gmail.com' ||
+        request.auth.token.email == 'projectpalng@gmail.com' ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // 3. Entity Validation Helpers
+    function isValidAnimal(data) {
+      return data.id is string && data.id.size() <= 100
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && data.type is string && data.type.size() > 0 && data.type.size() <= 100
+        && data.breed is string && data.breed.size() <= 100
+        && data.status is string && (data.status == 'Active' || data.status == 'Inactive');
+    }
+
+    function isValidBiomedRecord(data) {
+      return data.id is string && data.id.size() <= 100
+        && data.dateTime is string && data.dateTime.size() <= 100
+        && data.procedure is string && data.procedure.size() > 0 && data.procedure.size() <= 2000;
+    }
+
+    function isValidUserProfile(data) {
+      return data.uid is string && data.uid.size() <= 100
+        && data.email is string && data.email.size() > 0 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() <= 200
+        && data.photoURL is string && data.photoURL.size() <= 1500
+        && data.approved is bool;
+    }
+
+    // 4. Collection Matches
+    match /users/{userId} {
+      allow get: if isSignedIn() && (request.auth.uid == userId || request.auth.token.email == 'doctorhulklimited@gmail.com' || request.auth.token.email == 'projectpalng@gmail.com');
+      allow list: if isSignedIn() && (request.auth.token.email == 'doctorhulklimited@gmail.com' || request.auth.token.email == 'projectpalng@gmail.com');
+      allow create: if isSignedIn() && request.auth.uid == userId && isValidId(userId) && isValidUserProfile(incoming()) && (
+        ((request.auth.token.email == 'doctorhulklimited@gmail.com' || request.auth.token.email == 'projectpalng@gmail.com') && incoming().approved == true) ||
+        ((request.auth.token.email != 'doctorhulklimited@gmail.com' && request.auth.token.email != 'projectpalng@gmail.com') && incoming().approved == false)
+      );
+      allow update: if isSignedIn() && (
+        (request.auth.uid == userId && isValidUserProfile(incoming()) && incoming().approved == existing().approved && incoming().email == existing().email) ||
+        ((request.auth.token.email == 'doctorhulklimited@gmail.com' || request.auth.token.email == 'projectpalng@gmail.com') && isValidUserProfile(incoming()))
+      );
+      allow delete: if isSignedIn() && (request.auth.token.email == 'doctorhulklimited@gmail.com' || request.auth.token.email == 'projectpalng@gmail.com');
+    }
+
+    match /animals/{animalId} {
+      allow get: if isApproved();
+      allow list: if isApproved();
+      allow create: if isApproved() && isValidId(animalId) && isValidAnimal(incoming());
+      allow update: if isApproved() && isValidId(animalId) && isValidAnimal(incoming())
+        && incoming().id == existing().id;
+      allow delete: if isApproved() && isValidId(animalId);
+
+      // Subcollection: history records
+      match /history/{recordId} {
+        allow get: if isApproved();
+        allow list: if isApproved();
+        allow create: if isApproved() && isValidId(recordId) && isValidBiomedRecord(incoming());
+        allow update: if isApproved() && isValidId(recordId) && isValidBiomedRecord(incoming())
+          && incoming().id == existing().id;
+        allow delete: if isApproved() && isValidId(recordId);
+      }
+    }
+
+    // 5. Admin Notifications & Broadcasts
+    match /notifications/{notificationId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && (request.auth.token.email == 'doctorhulklimited@gmail.com' || request.auth.token.email == 'projectpalng@gmail.com');
+    }
+
+    // 6. Clinician/Staff Field Suggestions
+    match /fieldSuggestions/{suggestionId} {
+      allow read, create: if isApproved();
+      allow update, delete: if isSignedIn() && (request.auth.token.email == 'doctorhulklimited@gmail.com' || request.auth.token.email == 'projectpalng@gmail.com');
+    }
+  }
+}
